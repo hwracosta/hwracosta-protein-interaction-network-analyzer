@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protein Interaction Network Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-title">
+        <span class="logo">&#9652;</span>
+        <h1>Protein Interaction Network Analyzer</h1>
+      </div>
+      <div class="header-actions">
+        <select class="input header-select" id="datasetSelect">
+          {% for key, label in datasets.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" id="loadDatasetBtn">Load</button>
+        <div class="upload-group">
+          <span class="upload-label">Upload pair:</span>
+          <label class="btn btn-outline btn-sm" for="nodesInput">Nodes CSV</label>
+          <input type="file" id="nodesInput" accept=".csv" style="display:none" />
+          <label class="btn btn-outline btn-sm" for="edgesInput">Edges CSV</label>
+          <input type="file" id="edgesInput" accept=".csv" style="display:none" />
+          <button class="btn btn-sm" id="uploadPairBtn" title="Upload both files">&#8593;</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <nav class="tab-nav">
+        <button class="tab-btn active" data-tab="stats">Overview</button>
+        <button class="tab-btn" data-tab="centrality">Centrality</button>
+        <button class="tab-btn" data-tab="path">Path</button>
+        <button class="tab-btn" data-tab="community">Modules</button>
+      </nav>
+
+      <!-- Overview Tab -->
+      <div class="tab-panel active" id="tab-stats">
+        <h3>Network Statistics</h3>
+        <div id="statsGrid" class="stats-grid">
+          <div class="stat-card"><span class="stat-val" id="statNodes">—</span><span class="stat-label">Nodes</span></div>
+          <div class="stat-card"><span class="stat-val" id="statEdges">—</span><span class="stat-label">Edges</span></div>
+          <div class="stat-card"><span class="stat-val" id="statDensity">—</span><span class="stat-label">Density</span></div>
+          <div class="stat-card"><span class="stat-val" id="statAvgDeg">—</span><span class="stat-label">Avg Degree</span></div>
+          <div class="stat-card"><span class="stat-val" id="statCC">—</span><span class="stat-label">Components</span></div>
+        </div>
+
+        <div class="section-divider"></div>
+        <h3>Node Legend</h3>
+        <div class="node-type-legend">
+          <div class="nt-item"><span class="nt-dot" style="background:#6c63ff"></span>Protein</div>
+          <div class="nt-item"><span class="nt-dot" style="background:#ff922b"></span>Lipid</div>
+          <div class="nt-item"><span class="nt-dot" style="background:#ff6b6b"></span>Ligand</div>
+          <div class="nt-item"><span class="nt-dot" style="background:#6bcb77"></span>Cofactor</div>
+          <div class="nt-item"><span class="nt-dot" style="background:#ffd93d"></span>Carbohydrate</div>
+          <div class="nt-item"><span class="nt-dot" style="background:#74c0fc"></span>Other</div>
+        </div>
+
+        <div class="section-divider"></div>
+        <h3>Node Info</h3>
+        <div id="nodeInfo" class="node-info-placeholder">Click a node to see details</div>
+
+        <div class="section-divider"></div>
+        <h3>Layout</h3>
+        <div class="layout-btns">
+          <button class="btn btn-sm" data-layout="cose">Force</button>
+          <button class="btn btn-sm" data-layout="circle">Circle</button>
+          <button class="btn btn-sm" data-layout="grid">Grid</button>
+          <button class="btn btn-sm" data-layout="breadthfirst">Radial</button>
+        </div>
+
+        <div class="section-divider"></div>
+        <h3>Color by</h3>
+        <div class="layout-btns">
+          <button class="btn btn-sm active-filter" data-color="node_type">Node Type</button>
+          <button class="btn btn-sm" data-color="community">Community</button>
+          <button class="btn btn-sm" data-color="degree">Degree</button>
+          <button class="btn btn-sm" data-color="pagerank">PageRank</button>
+        </div>
+      </div>
+
+      <!-- Centrality Tab -->
+      <div class="tab-panel" id="tab-centrality">
+        <h3>Hub Residues</h3>
+        <p class="hint">Sorted by degree. Hub = degree ≥ threshold.</p>
+        <div id="centralityTable" class="table-wrap"></div>
+      </div>
+
+      <!-- Shortest Path Tab -->
+      <div class="tab-panel" id="tab-path">
+        <h3>Shortest Path Finder</h3>
+        <div class="form-group">
+          <label>Source node</label>
+          <input type="text" id="pathSource" class="input" placeholder="e.g. GLU_206" autocomplete="off" />
+          <div class="autocomplete-list" id="acSource"></div>
+        </div>
+        <div class="form-group">
+          <label>Target node</label>
+          <input type="text" id="pathTarget" class="input" placeholder="e.g. UNK_519" autocomplete="off" />
+          <div class="autocomplete-list" id="acTarget"></div>
+        </div>
+        <button class="btn btn-primary w100" id="findPathBtn">Find Path</button>
+        <div id="pathResult" class="path-result"></div>
+      </div>
+
+      <!-- Communities Tab -->
+      <div class="tab-panel" id="tab-community">
+        <h3>Community Detection</h3>
+        <div class="form-group">
+          <label>Method</label>
+          <select class="input" id="communityMethod">
+            <option value="louvain">Louvain</option>
+            <option value="girvan_newman">Girvan-Newman</option>
+          </select>
+        </div>
+        <button class="btn btn-primary w100" id="detectCommBtn">Detect Communities</button>
+        <div id="communityResult" class="community-result"></div>
+      </div>
+    </aside>
+
+    <!-- Graph Canvas -->
+    <main class="graph-area">
+      <div id="cy"></div>
+      <div id="graphMsg" class="graph-message">
+        <div>
+          <p>Select a dataset and click Load, or upload your own node/edge CSVs.</p>
+          <button class="btn btn-primary" id="loadDefaultBtn">Load Protein-Ligand (default)</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
