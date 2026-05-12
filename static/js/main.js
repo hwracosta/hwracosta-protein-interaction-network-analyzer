@@ -439,4 +439,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Autocomplete
   setupAutocomplete('pathSource', 'acSource');
   setupAutocomplete('pathTarget', 'acTarget');
+
+  // Theme toggle
+  const themeToggle = document.getElementById('themeToggle');
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'light') { document.body.classList.add('light'); themeToggle.checked = true; }
+  themeToggle.addEventListener('change', () => {
+    document.body.classList.toggle('light', themeToggle.checked);
+    localStorage.setItem('theme', themeToggle.checked ? 'light' : 'dark');
+  });
 });

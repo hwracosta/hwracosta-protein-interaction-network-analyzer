@@ -11,6 +11,18 @@
   --text: #e8eaf6;
   --text-muted: #8b90b0;
   --font: 'Segoe UI', system-ui, sans-serif;
+}
+
+body.light {
+  --bg: #f4f5fb;
+  --surface: #ffffff;
+  --surface2: #eef0f8;
+  --border: #d0d4e8;
+  --text: #1a1d2e;
+  --text-muted: #6b70a0;
+}
+
+:root {
 
   --nt-protein: #6c63ff;
   --nt-lipid: #ff922b;
@@ -32,6 +44,14 @@ h1 { font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap;
 .header-select { max-width: 240px; padding: 6px 10px; font-size: 12px; }
 .upload-group { display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--border); padding-left: 10px; }
 .upload-label { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+/* Theme toggle */
+.theme-toggle { cursor: pointer; display: flex; align-items: center; }
+.theme-toggle input { display: none; }
+.toggle-track { display: flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 3px 6px; transition: background 0.2s; }
+.toggle-thumb { width: 14px; height: 14px; background: var(--accent); border-radius: 50%; transition: transform 0.2s; }
+.toggle-icon { font-size: 11px; line-height: 1; }
+.theme-toggle input:checked ~ .toggle-track .toggle-thumb { transform: none; }
 
 /* Buttons */
 .btn { padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s; }
