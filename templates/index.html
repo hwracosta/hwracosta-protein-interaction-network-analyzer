@@ -49,6 +49,7 @@
         <button class="tab-btn" data-tab="centrality">Centrality</button>
         <button class="tab-btn" data-tab="path">Path</button>
         <button class="tab-btn" data-tab="community">Modules</button>
+        <button class="tab-btn" data-tab="convert">Convert</button>
       </nav>
 
       <!-- Overview Tab -->
@@ -132,6 +133,34 @@
         </div>
         <button class="btn btn-primary w100" id="detectCommBtn">Detect Communities</button>
         <div id="communityResult" class="community-result"></div>
+      </div>
+
+      <!-- Convert Tab -->
+      <div class="tab-panel" id="tab-convert">
+        <h3>Convert PDB + XTC to Network</h3>
+        <div class="form-group">
+          <label>Network Name</label>
+          <input type="text" id="convertName" class="input" placeholder="e.g. MyProtein_Run1" />
+        </div>
+        <div class="form-group">
+          <label>Topology (.pdb)</label>
+          <label class="btn btn-outline btn-sm w100" for="pdbInput">Choose PDB file</label>
+          <input type="file" id="pdbInput" accept=".pdb" style="display:none" />
+          <span id="pdbLabel" style="font-size:11px;color:var(--text-muted)">No file chosen</span>
+        </div>
+        <div class="form-group">
+          <label>Trajectory (.xtc)</label>
+          <label class="btn btn-outline btn-sm w100" for="xtcInput">Choose XTC file</label>
+          <input type="file" id="xtcInput" accept=".xtc" style="display:none" />
+          <span id="xtcLabel" style="font-size:11px;color:var(--text-muted)">No file chosen</span>
+        </div>
+        <button class="btn btn-primary w100" id="convertBtn">Convert &amp; Load</button>
+        <div id="convertStatus" style="font-size:12px;color:var(--text-muted);margin-top:8px;"></div>
+
+        <div class="section-divider" style="margin-top:12px;"></div>
+        <h3>Saved Networks</h3>
+        <button class="btn btn-outline btn-sm w100" id="refreshNetworksBtn">Refresh List</button>
+        <div id="savedNetworksList" style="margin-top:8px;font-size:12px;"></div>
       </div>
     </aside>
 

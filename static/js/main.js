@@ -449,3 +449,164 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('theme', themeToggle.checked ? 'light' : 'dark');
   });
 });
+
+// ── Convert Tab ───────────────────────────────────────────────────────────────
+
+async function refreshSavedNetworks() {
+  const container = document.getElementById('savedNetworksList');
+  if (!container) return;
+  container.textContent = 'Loading…';
+  try {
+    const res  = await fetch('/api/saved-networks');
+    const data = await res.json();
+    if (!data.networks.length) {
+      container.textContent = 'No saved networks yet.';
+      return;
+    }
+    container.innerHTML = data.networks.map(net => `
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  background:var(--surface2);border:1px solid var(--border);
+                  border-radius:6px;padding:7px 10px;margin-bottom:6px;">
+        <span style="font-weight:600;color:var(--text)">${net.name}</span>
+        <button class="btn btn-sm" data-network="${net.name}">Load</button>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.textContent = 'Failed to load list.';
+  }
+}
+
+async function loadSavedNetwork(name) {
+  try {
+    const res  = await fetch('/api/load-saved-network', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (data.error) {
+      toast(data.error, 'error');
+    } else {
+      toast(`Loaded "${name}" — ${data.nodes} nodes, ${data.edges} edges`, 'success');
+      await loadNetwork();
+      await loadCentrality();
+      fetchNodes();
+    }
+  } catch (err) {
+    toast('Failed to load network.', 'error');
+  }
+}
+
+function setProgress(pct, label) {
+  const bar   = document.getElementById('convertProgressBar');
+  const text  = document.getElementById('convertProgressText');
+  const wrap  = document.getElementById('convertProgressWrap');
+  if (!bar || !text || !wrap) return;
+  wrap.style.display = pct >= 0 ? 'block' : 'none';
+  bar.style.width    = Math.min(100, Math.max(0, pct)) + '%';
+  text.textContent   = label || `${pct}%`;
+}
+
+async function pollJob(jobId, statusEl, convertBtn) {
+  const poll = setInterval(async () => {
+    try {
+      const res  = await fetch(`/api/convert/status/${jobId}`);
+      const job  = await res.json();
+
+      setProgress(job.progress || 0, job.message || '');
+      statusEl.textContent = job.message || '';
+
+      if (job.status === 'done') {
+        clearInterval(poll);
+        convertBtn.disabled = false;
+        const r = job.result;
+        const s = r.summary;
+        setProgress(100, 'Done!');
+        statusEl.innerHTML =
+          `✅ <strong>${r.network_name}</strong> saved.<br>` +
+          `Nodes: ${s.n_nodes} · Edges: ${s.n_edges} · Frames: ${s.n_frames}<br>` +
+          `Skipped adjacent: ${s.skipped_adjacent} · Low freq: ${s.skipped_low_freq}`;
+        toast(`Converted "${r.network_name}" — loaded into viewer.`, 'success');
+        await loadNetwork();
+        await loadCentrality();
+        fetchNodes();
+        refreshSavedNetworks();
+      } else if (job.status === 'error') {
+        clearInterval(poll);
+        convertBtn.disabled = false;
+        setProgress(-1);
+        statusEl.textContent = '❌ ' + job.message;
+        toast(job.message, 'error');
+      }
+    } catch (err) {
+      clearInterval(poll);
+      convertBtn.disabled = false;
+      statusEl.textContent = '❌ Polling failed: ' + err.message;
+    }
+  }, 800);
+}
+
+(function setupConvertTab() {
+  const pdbInput   = document.getElementById('pdbInput');
+  const xtcInput   = document.getElementById('xtcInput');
+  const convertBtn = document.getElementById('convertBtn');
+  const refreshBtn = document.getElementById('refreshNetworksBtn');
+  const netList    = document.getElementById('savedNetworksList');
+
+  if (!pdbInput || !xtcInput || !convertBtn || !netList) return;
+
+  pdbInput.addEventListener('change', function () {
+    document.getElementById('pdbLabel').textContent = this.files[0]?.name || 'No file chosen';
+  });
+  xtcInput.addEventListener('change', function () {
+    document.getElementById('xtcLabel').textContent = this.files[0]?.name || 'No file chosen';
+  });
+
+  convertBtn.addEventListener('click', async () => {
+    const pdbFile  = pdbInput.files[0];
+    const xtcFile  = xtcInput.files[0];
+    const name     = document.getElementById('convertName').value.trim() || 'Network';
+    const statusEl = document.getElementById('convertStatus');
+
+    if (!pdbFile) { toast('Please choose a .pdb file.', 'error'); return; }
+    if (!xtcFile) { toast('Please choose a .xtc file.', 'error'); return; }
+
+    const fd = new FormData();
+    fd.append('pdb', pdbFile);
+    fd.append('xtc', xtcFile);
+    fd.append('network_name', name);
+
+    convertBtn.disabled      = true;
+    statusEl.textContent     = 'Uploading files…';
+    setProgress(0, 'Starting…');
+
+    try {
+      const res  = await fetch('/api/convert', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.error) {
+        convertBtn.disabled  = false;
+        statusEl.textContent = '❌ ' + data.error;
+        setProgress(-1);
+        toast(data.error, 'error');
+      } else {
+        statusEl.textContent = 'Conversion started…';
+        pollJob(data.job_id, statusEl, convertBtn);
+      }
+    } catch (err) {
+      convertBtn.disabled  = false;
+      statusEl.textContent = '❌ Upload failed: ' + err.message;
+      setProgress(-1);
+      toast('Upload failed.', 'error');
+    }
+  });
+
+  refreshBtn?.addEventListener('click', refreshSavedNetworks);
+
+  netList.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-network]');
+    if (!btn) return;
+    await loadSavedNetwork(btn.dataset.network);
+  });
+
+  refreshSavedNetworks();
+})();
