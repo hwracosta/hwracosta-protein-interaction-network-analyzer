@@ -1,7 +1,6 @@
-flask==3.1.0
-networkx==3.4.2
-python-louvain==0.16
-pandas==2.2.3
-numpy==2.2.5
-scipy==1.15.3
-MDAnalysis
+flask
+networkx
+python-louvain
+pandas
+numpy
+scipy
